@@ -121,6 +121,7 @@ def split_batches(
 def fetch_batch(
     session: requests.Session,
     locations: list[dict[str, Any]],
+    *, include_forecast: bool = False,
 ) -> list[dict[str, Any]]:
     """Retrieve current weather for one batch of port locations."""
     parameters = {
@@ -139,6 +140,9 @@ def fetch_batch(
         "timezone": "UTC",
         "cell_selection": "nearest",
     }
+
+    if include_forecast:
+        parameters.update(hourly=",".join(CURRENT_VARIABLES), forecast_hours=25)
 
     response = session.get(
         API_URL,
@@ -183,6 +187,7 @@ def fetch_batch(
 
 def retrieve_weather(
     locations: list[dict[str, Any]],
+    *, include_forecast: bool = False,
 ) -> list[dict[str, Any]]:
     """Retrieve current weather for all selected ports."""
     records: list[dict[str, Any]] = []
@@ -195,7 +200,8 @@ def retrieve_weather(
                 f"Retrieving batch {batch_number}/{len(batches)} "
                 f"({len(batch)} locations)..."
             )
-            records.extend(fetch_batch(session, batch))
+            records.extend(fetch_batch(session, batch, include_forecast=True)
+                           if include_forecast else fetch_batch(session, batch))
 
     return records
 
@@ -205,10 +211,13 @@ def retain_raw_response(
     records: list[dict[str, Any]],
     *,
     output_directory: Path | None = None,
+    include_forecast: bool = False,
 ) -> Path:
     """Write the complete retrieval envelope atomically."""
     retrieved_at = datetime.now(timezone.utc)
     timestamp = retrieved_at.strftime("%Y%m%dT%H%M%SZ")
+    if include_forecast:
+        timestamp += "_hourly_" + retrieved_at.strftime("%f")
 
     if output_directory is not None:
         target_directory = Path(output_directory)
@@ -227,7 +236,7 @@ def retain_raw_response(
 
     envelope = {
         "source": SOURCE,
-        "source_dataset": SOURCE_DATASET,
+        "source_dataset": ("best_match_current_and_hourly" if include_forecast else SOURCE_DATASET),
         "retrieved_at": retrieved_at.isoformat(),
         "location_selection": {
             "source": "openstreetmap",

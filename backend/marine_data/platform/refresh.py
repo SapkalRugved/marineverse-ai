@@ -14,7 +14,7 @@ from backend.marine_data.platform.sources import (
 from backend.marine_data.storage import resolve_data_root, PROJECT_ROOT
 
 
-def _refresh(dataset, root=None, *, max_weather_locations=10):
+def _refresh(dataset, root=None, *, max_weather_locations=10, include_forecast=False):
     root = resolve_data_root(root)
     if dataset == "ibtracs":
         path = download_ibtracs(root)
@@ -63,9 +63,11 @@ def _refresh(dataset, root=None, *, max_weather_locations=10):
                         break
         if not locations:
             raise ValueError("No normalized port locations available")
-        raw = retrieve_weather(locations)
+        raw = (retrieve_weather(locations, include_forecast=True)
+               if include_forecast else retrieve_weather(locations))
         path = retain_raw_response(
-            locations, raw, output_directory=root / "raw" / "weather"
+            locations, raw, output_directory=root / "raw" / "weather",
+            **({"include_forecast": True} if include_forecast else {})
         )
         # Record exact upstream port release in the raw envelope for lineage.
         envelope = json.loads(path.read_text(encoding="utf-8"))
@@ -82,20 +84,23 @@ def _refresh(dataset, root=None, *, max_weather_locations=10):
             dataset,
             path,
             source_url="https://api.open-meteo.com/v1/forecast",
-            coverage=f"Open-Meteo current model weather at {len(locations)} selected published port coordinates; bounded refresh, not worldwide; ports release {report['release']}",
+            coverage=f"Open-Meteo current model weather{' and bounded hourly forecasts' if include_forecast else ''} at {len(locations)} selected published port coordinates; bounded refresh, not worldwide; ports release {report['release']}",
             root=root,
         )
     raise ValueError("Unsupported automatic refresh source")
 
 
-def refresh(dataset, root=None, *, max_weather_locations=10):
+def refresh(dataset, root=None, *, max_weather_locations=10, include_forecast=False):
     from backend.marine_data.platform.pipeline import dataset_lock
 
     if dataset not in {"ibtracs", "ports", "weather"}:
         raise ValueError("Unsupported automatic refresh source")
+    if include_forecast and dataset != "weather":
+        raise ValueError("Forecast option is weather-only")
     root = resolve_data_root(root)
     with dataset_lock(root, "refresh-" + dataset):
-        return _refresh(dataset, root, max_weather_locations=max_weather_locations)
+        return _refresh(dataset, root, max_weather_locations=max_weather_locations,
+                        include_forecast=include_forecast)
 
 
 def main():
@@ -105,7 +110,10 @@ def main():
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--max-weather-locations", type=int, default=10,
                         help="Bound weather requests to 1–100 locations (default 10)")
+    parser.add_argument("--include-forecast", action="store_true", help="Request current and up to 25 hourly timesteps (weather only)")
     args = parser.parse_args()
+    if args.include_forecast and args.dataset != "weather":
+        parser.error("--include-forecast is weather-only")
     load_dotenv(PROJECT_ROOT / ".env", override=False)
     if not args.execute:
         print(
@@ -114,15 +122,18 @@ def main():
                     "dataset": args.dataset,
                     "execute": False,
                     "requires_network": True,
+                    "include_forecast": args.include_forecast,
                     "note": "Review provider quotas and coverage before scheduling worldwide refresh",
                 }
             )
         )
         return 0
     print(json.dumps(refresh(args.dataset, args.data_root,
-                             max_weather_locations=args.max_weather_locations)))
+                             max_weather_locations=args.max_weather_locations,
+                             include_forecast=args.include_forecast)))
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

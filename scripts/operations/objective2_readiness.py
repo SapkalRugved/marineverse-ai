@@ -16,10 +16,13 @@ import subprocess
 from pathlib import Path
 
 from backend.marine_data.storage import resolve_data_root
+from backend.marine_data.platform.verify import load_receipt
 
 DATASETS = ("ibtracs", "ports", "weather", "ocean", "ais", "coastline",
             "land", "protected_zones", "bathymetry")
 MARTS = ("objective1", "objective3", "objective4")
+# Bathymetry and protected areas are future scope in the project specification.
+MVP_DATASETS = tuple(d for d in DATASETS if d not in {"protected_zones", "bathymetry"})
 
 
 def inspect(root: Path) -> dict:
@@ -46,12 +49,10 @@ def inspect(root: Path) -> dict:
         result = {"published": False, "marts": {mart: False for mart in MARTS}}
         if pointer.is_file():
             try:
-                receipt = json.loads(pointer.read_text(encoding="utf-8"))
-                if receipt.get("dataset") != dataset:
-                    raise ValueError("Unexpected dataset in receipt")
+                receipt = load_receipt(root.resolve(), dataset)
                 for mart in MARTS:
                     product = receipt.get("products", {}).get(mart, {})
-                    path = (root / product.get("path", "")).resolve()
+                    path = (root / product["path"].replace("\\", "/")).resolve()
                     result["marts"][mart] = (
                         path.is_relative_to((root / "gold").resolve()) and path.is_file()
                     )
@@ -66,7 +67,10 @@ def inspect(root: Path) -> dict:
         "local_sources": sources,
         "published_marts": releases,
         "all_dataset_marts_published": all(r["published"] for r in releases.values()),
-        "note": "A passing local receipt check is not proof of global live coverage.",
+        "mvp_dataset_marts_published": all(releases[d]["published"] for d in MVP_DATASETS),
+        "missing_mvp_dataset_marts": [d for d in MVP_DATASETS if not releases[d]["published"]],
+        "future_scope_datasets": ["bathymetry", "protected_zones"],
+        "note": "File presence only: audit integrity, freshness, database/API runtime and consumer acceptance separately. Not proof of global live coverage.",
     }
 
 
@@ -112,3 +116,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
