@@ -12,6 +12,11 @@ passed on PostgreSQL/PostGIS 16/3.4 and 18/3.6; its
 also passed. The PR remains open. Local work uses a separate branch based on
 that PR; main, existing data, and untracked files were preserved.
 
+The implementation in [draft PR #26](https://github.com/SapkalRugved/marineverse-ai/pull/26)
+also passed both CI workflows. Its PostgreSQL 18/PostGIS 3.6 job reported
+**271 passed and 28 subtests passed**, including the cases blocked locally.
+This Linux CI evidence does not remove the Windows execution restrictions.
+
 The runtime correction imports the Copernicus client only when downloading.
 Retained Copernicus NetCDF4/HDF5 files use xarray's supported h5netcdf reader,
 already used by the ocean test fixtures. This permits retained-file validation
@@ -62,8 +67,11 @@ python -m backend.marine_data.platform.refresh weather --include-forecast --max-
 
 Its retained JSON is
 `data/raw/weather/open_meteo_current_ports_20261216T155228Z_hourly_184492.json`.
-Current valid time is **2026-12-16 15:45 UTC**; 240 forecast records span
-**2026-12-16 16:00 UTC through 2026-12-17 15:00 UTC**. All 250 records passed
+That first run's current valid time was **2026-12-16 15:45 UTC**. After the
+overnight pause, a second bounded refresh succeeded and retained
+`data/raw/weather/open_meteo_current_ports_20261217T044533Z_hourly_243034.json`.
+The current catalog now has valid time **2026-12-17 04:45 UTC**; 240 forecast
+records span **2026-12-17 05:00 UTC through 2026-12-18 04:00 UTC**. All 250 records passed
 validation with zero rejected/duplicate records. Current and forecast labels
 were independently checked. These are Open-Meteo model values, not station
 observations. A future forecast does not establish current freshness.
@@ -74,6 +82,8 @@ were 5–25 N, 65–100 E; actual positions were approximately 8.17 N, 98.34 E,
 with observation times **2026-12-16 15:50:01–15:50:11 UTC**. There were zero
 rejections and one ignored subscription confirmation. This demonstrates sparse
 provider delivery during one capture, not continuous monitoring. A bounded
+repeat on 2026-12-17 timed out during the WebSocket handshake, so the retained
+AIS release is now stale and no new AIS publication was made. A bounded
 connection attempt to the Norwegian Coastal Administration's official free
 open AIS feed timed out. Its regional coverage is not an India substitute.
 
@@ -91,10 +101,13 @@ after the runtime correction.
 
 After tests, the existing audited weather and AIS loaders loaded the **exact
 retained genuine captures** into that disposable database. Weather committed
-250 rows; AIS committed two vessel records and two positions. Both ingestion
+250 rows per weather capture; AIS committed two vessel records and two positions. Both ingestion
 runs recorded success. Actual HTTP requests separately verified 10 current
 weather rows, 240 forecast rows and two vessels, with correct forecast flags.
 These are end-to-end disposable-runtime results, not production-load evidence.
+The second weather capture was also loaded and audited in this database;
+time-filtered HTTP requests independently returned ten new current values and
+240 new forecasts. Existing earlier rows remain intact.
 
 Manual loopback services used:
 
@@ -110,7 +123,7 @@ processes, not registered persistent services or externally reachable deployment
 ## Open operational gates
 
 - **WPI:** the private restore ZIP was not found in the searched user directory,
-  and the official NGA CSV endpoint returned HTTP 503. The WPI loader preview
+  and the official NGA CSV endpoint returned HTTP 503 on both execution days. The WPI loader preview
   correctly refused the OSM-only release. No WPI database load occurred. Supply
   the archive or verified WPI root; restore only into a new destination, audit,
   preview, then load into the confirmed intended database.
@@ -121,13 +134,13 @@ processes, not registered persistent services or externally reachable deployment
   fresh ocean retrieval, new ocean Gold publication, or production load is
   claimed. An administrator-approved provider execution environment is needed.
 - **AWS:** the named profile remains expired. Official browser sign-in was
-  initiated; successful IAM identity and remote object verification remain
+  initiated but timed out without completion; successful IAM identity and remote object verification remain
   outstanding. The local connectivity-test JSON is not current remote evidence.
   No IAM changes, paid resources, S3 writes or public fingerprints were made.
 - **S3 budget:** the retained IBTrACS preview requires 2,605,121,831 immutable
   object bytes and about 5.210 GB conservative upload-plus-verification transfer,
-  above the default 1 GiB limit. New port/weather/AIS previews total 688,546
-  immutable bytes and 1,388,016 maximum transfer bytes. These previews do not
+  above the default 1 GiB limit. The latest port/weather/AIS previews total 688,636
+  immutable bytes and 1,388,196 maximum transfer bytes. These previews do not
   grant a storage budget or authorize changes to existing catalog pointers.
 - **Production:** confirm port 5432 or restore the intended 5433 instance before
   loading the exact retained JSON. Once loaded, recheck SQL counts, audit runs,
