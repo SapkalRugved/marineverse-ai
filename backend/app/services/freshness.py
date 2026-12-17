@@ -44,11 +44,11 @@ FROM (
         (
             SELECT MAX(completed_at)
             FROM ingestion_runs
-            WHERE pipeline = 'aisstream_india'
+            WHERE pipeline IN ('aisstream_india', 'ais_digitraffic')
               AND status = 'success'
         ) AS last_successful_run_at
     FROM vessel_positions
-    WHERE source = 'aisstream'
+    WHERE source IN ('aisstream', 'fintraffic-digitraffic')
 
     UNION ALL
 

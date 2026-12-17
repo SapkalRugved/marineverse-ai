@@ -158,11 +158,11 @@ class FreshnessServiceTests(unittest.TestCase):
             SELECT_FRESHNESS_SQL,
         )
         self.assertIn(
-            "WHERE source = 'aisstream'",
+            "WHERE source IN ('aisstream', 'fintraffic-digitraffic')",
             SELECT_FRESHNESS_SQL,
         )
         self.assertIn(
-            "pipeline = 'aisstream_india'",
+            "pipeline IN ('aisstream_india', 'ais_digitraffic')",
             SELECT_FRESHNESS_SQL,
         )
 
