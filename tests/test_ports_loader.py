@@ -152,6 +152,20 @@ class PortsLoaderIntegrationTests(unittest.TestCase):
         self.assertEqual(count, 1)
         self.assertEqual(first_row[0], second_row[0])
 
+    def test_wpi_load_preserves_source_and_is_idempotent(self) -> None:
+        from scripts.operations.load_verified_wpi import load
+        record = replace(self.make_record(), source="nga-world-port-index",
+                         source_id="999999999001", country=None)
+        self.assertEqual(load(self.connection, [record]), 1)
+        self.assertEqual(load(self.connection, [record]), 1)
+        with self.connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*), count(country) FROM ports WHERE source = %s AND source_id = %s",
+                (record.source, record.source_id),
+            )
+            self.assertEqual(cursor.fetchone(), (1, 0))
+        # Existing test teardown rolls back both port and ingestion-run writes.
+
     def test_update_preserves_port_id(self) -> None:
         original_record = self.make_record()
         updated_record = replace(

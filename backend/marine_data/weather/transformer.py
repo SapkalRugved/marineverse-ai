@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 
 SOURCE = "open-meteo"
 SOURCE_DATASET = "best_match_current"
+COMBINED_DATASET = "best_match_current_and_hourly"
+FORECAST_DATASET = "best_match_hourly_forecast"
 
 REQUIRED_UNITS = {
     "temperature_2m": "°C",
@@ -247,6 +249,42 @@ def transform_record(
     )
 
 
+def hourly_records(raw_record, current, ingested_at):
+    """Validate the explicitly requested hourly response; never label past hours forecasts."""
+    response = raw_record["api_response"]
+    hourly = response.get("hourly")
+    units = response.get("hourly_units")
+    validate_units(units)
+    if not isinstance(hourly, dict):
+        raise WeatherRecordValidationError("Hourly forecast missing.")
+    times = hourly.get("time")
+    if not isinstance(times, list) or not 1 <= len(times) <= 25:
+        raise WeatherRecordValidationError("Unexpected hourly forecast length.")
+    if any(not isinstance(hourly.get(key), list) or len(hourly[key]) != len(times)
+           for key in REQUIRED_UNITS):
+        raise WeatherRecordValidationError("Hourly forecast arrays disagree.")
+    parsed = [parse_valid_time(value) for value in times]
+    if any(a >= b for a, b in zip(parsed, parsed[1:])):
+        raise WeatherRecordValidationError("Hourly timestamps must increase.")
+    records = []
+    for i, stamp in enumerate(parsed):
+        if stamp <= current.valid_time:
+            continue
+        if stamp - current.valid_time > timedelta(hours=25):
+            raise WeatherRecordValidationError("Forecast exceeds requested horizon.")
+        values = {key: hourly[key][i] for key in REQUIRED_UNITS}
+        values["time"] = times[i]
+        mapped = transform_record(
+            {"requested_location": raw_record["requested_location"],
+             "api_response": {"utc_offset_seconds": 0, "current_units": units, "current": values}},
+            ingested_at,
+        )
+        records.append(replace(mapped, source_dataset=FORECAST_DATASET, is_forecast=True))
+    if not records:
+        raise WeatherRecordValidationError("No future forecast records.")
+    return records
+
+
 def transform_payload(
     payload: Any,
     ingested_at: datetime | None = None,
@@ -262,7 +300,8 @@ def transform_payload(
             f"Weather source must be {SOURCE}."
         )
 
-    if payload.get("source_dataset") != SOURCE_DATASET:
+    combined = payload.get("source_dataset") == COMBINED_DATASET
+    if payload.get("source_dataset") not in (SOURCE_DATASET, COMBINED_DATASET):
         raise WeatherTransformationError(
             f"Source dataset must be {SOURCE_DATASET}."
         )
@@ -283,6 +322,7 @@ def transform_payload(
     seen_keys: set[tuple[Any, ...]] = set()
     rejected_records = 0
     duplicates_removed = 0
+    read = 0
 
     for raw_record in raw_records:
         try:
@@ -290,24 +330,32 @@ def transform_payload(
                 raw_record,
                 transformation_time,
             )
-        except WeatherRecordValidationError:
+            candidates = [record]
+            if combined:
+                candidates.extend(hourly_records(raw_record, record, transformation_time))
+        except WeatherRecordValidationError as exc:
+            if combined:
+                raise WeatherTransformationError("Current/hourly forecast validation failed.") from exc
+            read += 1
             rejected_records += 1
             continue
 
-        deduplication_key = (
-            record.source,
-            record.source_dataset,
-            record.valid_time,
-            record.latitude,
-            record.longitude,
-        )
+        read += len(candidates)
+        for record in candidates:
+            deduplication_key = (
+                record.source,
+                record.source_dataset,
+                record.valid_time,
+                record.latitude,
+                record.longitude,
+            )
 
-        if deduplication_key in seen_keys:
-            duplicates_removed += 1
-            continue
+            if deduplication_key in seen_keys:
+                duplicates_removed += 1
+                continue
 
-        seen_keys.add(deduplication_key)
-        records.append(record)
+            seen_keys.add(deduplication_key)
+            records.append(record)
 
     if not records:
         raise WeatherTransformationError(
@@ -316,7 +364,7 @@ def transform_payload(
 
     return WeatherTransformationResult(
         records=tuple(records),
-        source_records_read=len(raw_records),
+        source_records_read=read,
         rejected_records=rejected_records,
         duplicates_removed=duplicates_removed,
     )

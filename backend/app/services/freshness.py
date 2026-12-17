@@ -25,10 +25,11 @@ FROM (
         'ports'::text AS dataset,
         NULL::timestamptz AS latest_valid_time,
         MAX(updated_at) AS latest_ingested_at,
+        MAX(updated_at) AS freshness_reference,
         (
             SELECT MAX(completed_at)
             FROM ingestion_runs
-            WHERE pipeline = 'ports_osm_india'
+            WHERE pipeline IN ('ports_osm_india', 'ports_wpi')
               AND status = 'success'
         ) AS last_successful_run_at
     FROM ports
@@ -39,6 +40,7 @@ FROM (
         'ais'::text AS dataset,
         MAX(observed_at) AS latest_valid_time,
         MAX(ingested_at) AS latest_ingested_at,
+        MAX(observed_at) AS freshness_reference,
         (
             SELECT MAX(completed_at)
             FROM ingestion_runs
@@ -54,6 +56,8 @@ FROM (
         'weather'::text AS dataset,
         MAX(valid_time) AS latest_valid_time,
         MAX(ingested_at) AS latest_ingested_at,
+        COALESCE(MAX(valid_time) FILTER (WHERE is_forecast IS NOT TRUE),
+                 MAX(ingested_at)) AS freshness_reference,
         (
             SELECT MAX(completed_at)
             FROM ingestion_runs
@@ -68,6 +72,8 @@ FROM (
         'ocean'::text AS dataset,
         MAX(valid_time) AS latest_valid_time,
         MAX(ingested_at) AS latest_ingested_at,
+        COALESCE(MAX(valid_time) FILTER (WHERE is_forecast IS NOT TRUE),
+                 MAX(ingested_at)) AS freshness_reference,
         (
             SELECT MAX(completed_at)
             FROM ingestion_runs
@@ -95,7 +101,8 @@ def calculate_dataset_freshness(
     )
 
     reference_time = (
-        row.get("latest_valid_time")
+        row.get("freshness_reference")
+        or row.get("latest_valid_time")
         or row.get("latest_ingested_at")
         or row.get("last_successful_run_at")
     )

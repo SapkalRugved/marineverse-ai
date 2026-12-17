@@ -56,6 +56,18 @@ class FreshnessServiceTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "stale")
 
+    def test_future_forecast_valid_time_does_not_hide_staleness(self) -> None:
+        result = calculate_dataset_freshness(
+            {"dataset": "weather", "latest_valid_time": CHECKED_AT + timedelta(hours=20),
+             "latest_ingested_at": CHECKED_AT - timedelta(hours=2),
+             "freshness_reference": CHECKED_AT - timedelta(hours=2)},
+            CHECKED_AT,
+        )
+        self.assertEqual(result["status"], "stale")
+        self.assertEqual(result["latest_valid_time"], CHECKED_AT + timedelta(hours=20))
+        self.assertIn("WHERE is_forecast IS NOT TRUE", SELECT_FRESHNESS_SQL)
+        self.assertIn("'ports_wpi'", SELECT_FRESHNESS_SQL)
+
     def test_missing_dataset(self) -> None:
         """Classify a dataset without timestamps as missing."""
         result = calculate_dataset_freshness(

@@ -30,7 +30,7 @@ class PortRecord:
 
     source_id: str
     name: str
-    country: str
+    country: str | None
     port_type: str
     latitude: float
     longitude: float
