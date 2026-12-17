@@ -156,8 +156,10 @@ def transform(path: Path, dataset: str, stamp: datetime):
         records, rejected, duplicates = result.records, result.rejected_records, 0
     elif dataset == "ais":
         from backend.marine_data.ais.transformer import transform_capture
-
-        result = transform_capture(json.loads(path.read_text()), ingested_at=stamp)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("source") == "fintraffic-digitraffic":
+            from backend.marine_data.ais.digitraffic import transform_capture
+        result = transform_capture(payload, ingested_at=stamp)
         records = (*result.vessel_records, *result.position_records)
         rejected, duplicates = result.rejected_events, result.duplicates_removed
     else:
