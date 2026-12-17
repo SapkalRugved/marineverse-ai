@@ -248,8 +248,8 @@ def transform_raw_manifest(
 
     try:
         with (
-            xr.open_dataset(physics_path) as physics_dataset,
-            xr.open_dataset(wave_path) as wave_dataset,
+            xr.open_dataset(physics_path, engine="h5netcdf") as physics_dataset,
+            xr.open_dataset(wave_path, engine="h5netcdf") as wave_dataset,
         ):
             require_variables(
                 physics_dataset,
