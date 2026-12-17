@@ -11,8 +11,6 @@ from pathlib import Path
 from typing import Sequence
 from backend.marine_data.storage import resolve_data_directory
 
-import copernicusmarine
-
 
 SOURCE = "copernicus-marine"
 
@@ -122,6 +120,10 @@ def retrieve_subset(
     maximum_latitude: float,
 ) -> Path:
     """Download one Copernicus NetCDF subset."""
+    # Retained-file transformation and metadata helpers do not need the
+    # provider client or its native compression dependencies.
+    import copernicusmarine
+
     copernicusmarine.subset(
         dataset_id=dataset_id,
         variables=list(variables),
