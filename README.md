@@ -120,3 +120,8 @@ See the [runtime evidence and remaining completion gates](docs/objective2-runtim
 and [NGA World Port Index alternative](docs/wpi-ports.md). Weather refresh defaults
 to 10 selected port coordinates to bound provider use; it does not claim global
 live observations. CI exercises unchanged SQL on PostGIS 16/3.4 and 18/3.6.
+
+The additive [marine spatial intelligence enhancement](docs/spatial-intelligence.md)
+provides bounded environmental, chart and safety evidence in independent local
+products for Objectives 1, 3 and 4, with spatial validation and explicit coverage
+and licensing limits. It is academic decision support, not certified navigation.

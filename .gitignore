@@ -74,3 +74,6 @@ data/locks/
 data/raw/ibtracs/
 data/raw/ports-worldwide/
 *.jobs.local.json
+
+# Issue 30 local-only evidence, checkpoints and independent products
+data/spatial-intelligence/

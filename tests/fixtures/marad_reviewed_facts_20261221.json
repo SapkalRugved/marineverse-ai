@@ -1,0 +1,62 @@
+{
+  "contract_version": "spatial-1",
+  "records": [
+    {
+      "id": "marad_reviewed:2026-012",
+      "title": "Black Sea and Sea of Azov military-conflict advisory",
+      "kind": "security_advisory",
+      "legal_status": "advisory",
+      "source_url": "https://www.maritime.dot.gov/msci/2026-012-black-sea-and-sea-azov-military-combat-operations",
+      "status": "unknown",
+      "geometry": null,
+      "geometry_precision": "unknown_extent",
+      "published_at": null,
+      "effective_at": "2026-09-23T00:00:00Z",
+      "expires_at": "2027-03-22T00:00:00Z",
+      "cancelled_at": null,
+      "source_attributes": {
+        "index_status": "Active"
+      },
+      "date_precision": "Day only; conservative UTC start-of-day expiry; original timezone unspecified",
+      "verification": "Official MARAD index viewed via web search on 2026-12-21; direct HTTP 403. Current status remains unknown for active index entries."
+    },
+    {
+      "id": "marad_reviewed:2026-010",
+      "title": "Piracy advisory for Gulf of Aden, Arabian Sea and Indian Ocean",
+      "kind": "piracy_warning",
+      "legal_status": "advisory",
+      "source_url": "https://www.maritime.dot.gov/msci/2026-010-gulf-aden-arabian-sea-indian-ocean-piracyarmed-robberykidnapping-ransom",
+      "status": "unknown",
+      "geometry": null,
+      "geometry_precision": "unknown_extent",
+      "published_at": null,
+      "effective_at": "2026-08-07T00:00:00Z",
+      "expires_at": "2027-02-04T00:00:00Z",
+      "cancelled_at": null,
+      "source_attributes": {
+        "index_status": "Active"
+      },
+      "date_precision": "Day only; conservative UTC start-of-day expiry; original timezone unspecified",
+      "verification": "Official MARAD index viewed via web search on 2026-12-21; direct HTTP 403. Current status remains unknown for active index entries."
+    },
+    {
+      "id": "marad_reviewed:2026-003",
+      "title": "Superseded Black Sea and Sea of Azov advisory",
+      "kind": "security_advisory",
+      "legal_status": "advisory",
+      "source_url": "https://www.maritime.dot.gov/msci-advisories",
+      "status": "cancelled",
+      "geometry": null,
+      "geometry_precision": "unknown_extent",
+      "published_at": null,
+      "effective_at": "2026-02-27T00:00:00Z",
+      "expires_at": "2026-08-27T00:00:00Z",
+      "cancelled_at": null,
+      "source_attributes": {
+        "index_status": "Cancelled"
+      },
+      "date_precision": "Day only; conservative UTC start-of-day expiry; original timezone unspecified",
+      "verification": "Official MARAD index viewed via web search on 2026-12-21; direct HTTP 403. Current status remains unknown for active index entries."
+    }
+  ]
+}
